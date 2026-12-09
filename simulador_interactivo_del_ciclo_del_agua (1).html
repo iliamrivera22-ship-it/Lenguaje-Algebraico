@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Viaje de Gotín: Simulador del Ciclo del Agua</title>
+    <!-- Tailwind CSS para diseño responsivo y limpio -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Fredoka y Nunito de Google Fonts, ideales y muy legibles para niños -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #e0f2fe;
+            user-select: none;
+        }
+        h1, h2, h3, .font-kids {
+            font-family: 'Fredoka', sans-serif;
+        }
+        /* Estilos personalizados para los deslizadores (sliders) amigables para niños */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 28px;
+            width: 28px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 4px solid #0284c7;
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 10px;
+            cursor: pointer;
+            border-radius: 999px;
+        }
+        #sunSlider::-webkit-slider-runnable-track {
+            background: linear-gradient(90deg, #60a5fa 0%, #facc15 50%, #f97316 100%);
+        }
+        #windSlider::-webkit-slider-runnable-track {
+            background: linear-gradient(90deg, #bae6fd 0%, #38bdf8 50%, #1d4ed8 100%);
+        }
+        /* Animación suave de rebote para iconos */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: manipulation;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- Encabezado Principal -->
+    <header class="bg-gradient-to-r from-sky-500 via-blue-500 to-cyan-500 text-white shadow-lg px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-white text-sky-500 w-12 h-12 rounded-2xl flex items-center justify-center text-3xl shadow-md animate-float">
+                    💧
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold tracking-wide drop-shadow-sm">El Viaje de Gotín: Ciclo del Agua</h1>
+                    <p class="text-sky-100 text-xs sm:text-sm font-semibold">¡Juega con el clima y descubre cómo viaja el agua por la Tierra!</p>
+                </div>
+            </div>
+
+            <!-- Botón de Instrucciones Rápidas y Modo Mini-Reto -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="btnHelp" class="bg-white/20 hover:bg-white/30 active:scale-95 text-white font-kids font-semibold px-4 py-2 rounded-2xl border-2 border-white/40 transition flex items-center gap-2 text-sm sm:text-base shadow-sm">
+                    <span>❓</span> <span class="hidden sm:inline">¿Cómo jugar?</span>
+                </button>
+                <button id="btnChallengeMode" class="bg-amber-400 hover:bg-amber-300 active:scale-95 text-amber-950 font-kids font-bold px-4 py-2 rounded-2xl border-b-4 border-amber-600 transition flex items-center gap-2 text-sm sm:text-base shadow-md">
+                    <span>🏆</span> <span>Mini-Reto: ¡Ayuda a Gotín!</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Banner de Instrucciones Breves (Desplegable o siempre visible de forma compacta) -->
+    <div id="instructionsBanner" class="bg-amber-50 border-b-2 border-amber-200 px-4 py-2.5 text-amber-900">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base">
+            <div class="flex items-center gap-2">
+                <span class="text-xl">💡</span>
+                <p><strong>¡Hola explorador/a!</strong> Mueve los controles del <strong>Sol</strong> y del <strong>Viento Frío</strong>, toca los botones de las etapas o haz clic directo en el dibujo para ver qué pasa.</p>
+            </div>
+            <button id="closeBanner" class="text-amber-700 hover:text-amber-950 font-bold text-xs bg-amber-200/70 px-2.5 py-1 rounded-xl">Entendido ✓</button>
+        </div>
+    </div>
+
+    <!-- Contenedor Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        
+        <!-- Columna Izquierda / Superior: Lienzo Interactivo y Barra de Etapas -->
+        <div class="lg:col-span-8 flex flex-col gap-3">
+            
+            <!-- Contenedor del Canvas del Paisaje -->
+            <div class="relative w-full h-[340px] sm:h-[430px] md:h-[470px] bg-sky-200 rounded-3xl shadow-xl overflow-hidden border-4 border-white">
+                <canvas id="waterCycleCanvas"></canvas>
+
+                <!-- Indicador de Temperatura y Nubes en la esquina superior izquierda del canvas -->
+                <div class="absolute top-3 left-3 flex flex-wrap gap-2 pointer-events-none">
+                    <div id="badgeTemp" class="bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-2xl shadow-md border-2 border-amber-300 flex items-center gap-1.5 font-kids text-sm sm:text-base font-bold text-slate-700">
+                        <span>🌡️</span> <span id="tempDisplay">24°C (Templado)</span>
+                    </div>
+                    <div id="badgeCloud" class="bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-2xl shadow-md border-2 border-sky-300 flex items-center gap-1.5 font-kids text-sm sm:text-base font-bold text-slate-700">
+                        <span>☁️</span> <span id="cloudDisplay">Nubes: Normales</span>
+                    </div>
+                </div>
+
+                <!-- Panel flotante del Mini-Reto (solo visible cuando está activo) -->
+                <div id="challengeOverlay" class="hidden absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur-md rounded-2xl p-3 sm:p-4 shadow-2xl border-4 border-amber-400 transition-all">
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="flex items-start gap-3">
+                            <div id="challengeStepIcon" class="text-3xl sm:text-4xl bg-amber-100 p-2 rounded-2xl">☀️</div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="bg-amber-400 text-amber-950 text-xs font-extrabold px-2.5 py-0.5 rounded-full uppercase">Paso <span id="challengeStepNum">1</span> de 4</span>
+                                    <h3 id="challengeTitle" class="font-kids font-bold text-base sm:text-lg text-slate-800">¡Calienta el océano!</h3>
+                                </div>
+                                <p id="challengeDesc" class="text-slate-600 text-xs sm:text-sm font-semibold mt-0.5">Sube la intensidad del Sol para que Gotín se evapore y suba al cielo.</p>
+                            </div>
+                        </div>
+                        <button id="btnExitChallenge" class="self-end sm:self-center text-xs font-bold text-slate-500 hover:text-slate-800 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-300">
+                            Salir del reto ✕
+                        </button>
+                    </div>
+                    <!-- Barra de progreso del reto -->
+                    <div class="w-full bg-slate-200 h-2.5 rounded-full mt-3 overflow-hidden">
+                        <div id="challengeProgress" class="bg-gradient-to-r from-amber-400 to-emerald-500 h-full transition-all duration-500" style="width: 25%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Selector de Etapas Guiadas ("Explorar etapas") -->
+            <div class="bg-white rounded-3xl p-3 sm:p-4 shadow-md border-2 border-sky-100">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="font-kids font-bold text-base sm:text-lg text-sky-800 flex items-center gap-2">
+                        <span>🔍</span> Explorar etapas del ciclo (Toca una para verla en acción):
+                    </h2>
+                    <button id="btnResetStage" class="text-xs font-bold text-sky-600 hover:text-sky-800 bg-sky-50 px-2.5 py-1 rounded-xl hidden">
+                        Ver todo el paisaje
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <button data-stage="evaporacion" class="stage-btn bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 text-amber-900 rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1 transition active:scale-95 shadow-sm">
+                        <span class="text-2xl">☀️</span>
+                        <span class="font-kids font-bold text-xs sm:text-sm">1. Evaporación</span>
+                    </button>
+                    <button data-stage="transpiracion" class="stage-btn bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-300 text-emerald-900 rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1 transition active:scale-95 shadow-sm">
+                        <span class="text-2xl">🌲</span>
+                        <span class="font-kids font-bold text-xs sm:text-sm">2. Transpiración</span>
+                    </button>
+                    <button data-stage="condensacion" class="stage-btn bg-sky-50 hover:bg-sky-100 border-2 border-sky-300 text-sky-900 rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1 transition active:scale-95 shadow-sm">
+                        <span class="text-2xl">☁️</span>
+                        <span class="font-kids font-bold text-xs sm:text-sm">3. Condensación</span>
+                    </button>
+                    <button data-stage="precipitacion" class="stage-btn bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-300 text-indigo-900 rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1 transition active:scale-95 shadow-sm">
+                        <span class="text-2xl">🌧️</span>
+                        <span class="font-kids font-bold text-xs sm:text-sm">4. Precipitación</span>
+                    </button>
+                    <button data-stage="escorrentia" class="stage-btn col-span-2 sm:col-span-1 bg-teal-50 hover:bg-teal-100 border-2 border-teal-300 text-teal-900 rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1 transition active:scale-95 shadow-sm">
+                        <span class="text-2xl">🏞️</span>
+                        <span class="font-kids font-bold text-xs sm:text-sm">5. Escorrentía</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Columna Derecha / Inferior: Controles Climáticos y Panel de Retroalimentación -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+            
+            <!-- Panel de Controles Interactivos del Clima -->
+            <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-md border-2 border-sky-100 flex flex-col gap-4">
+                <h2 class="font-kids font-bold text-lg sm:text-xl text-slate-800 flex items-center gap-2">
+                    <span>🎛️</span> Laboratorio del Clima
+                </h2>
+
+                <!-- Control 1: Temperatura / Intensidad del Sol -->
+                <div class="bg-amber-50/80 p-3.5 rounded-2xl border-2 border-amber-200">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="sunSlider" class="font-kids font-bold text-amber-950 flex items-center gap-1.5 text-sm sm:text-base">
+                            <span>☀️</span> Calor del Sol:
+                        </label>
+                        <span id="sunValueLabel" class="bg-amber-200 text-amber-950 font-extrabold text-xs px-2.5 py-1 rounded-xl">Medio</span>
+                    </div>
+                    <input type="range" id="sunSlider" min="0" max="100" value="50">
+                    <div class="flex justify-between text-[11px] font-bold text-amber-700 mt-1">
+                        <span>❄️ Frío</span>
+                        <span>🌤️ Tibio</span>
+                        <span>🔥 Muy Caliente</span>
+                    </div>
+                </div>
+
+                <!-- Control 2: Viento y Enfriamiento en las alturas -->
+                <div class="bg-sky-50/80 p-3.5 rounded-2xl border-2 border-sky-200">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="windSlider" class="font-kids font-bold text-sky-950 flex items-center gap-1.5 text-sm sm:text-base">
+                            <span>🌬️</span> Viento Frío arriba:
+                        </label>
+                        <span id="windValueLabel" class="bg-sky-200 text-sky-950 font-extrabold text-xs px-2.5 py-1 rounded-xl">Suave</span>
+                    </div>
+                    <input type="range" id="windSlider" min="0" max="100" value="40">
+                    <div class="flex justify-between text-[11px] font-bold text-sky-700 mt-1">
+                        <span>🍃 Calma</span>
+                        <span>💨 Brisa</span>
+                        <span>❄️ Viento Helado</span>
+                    </div>
+                </div>
+
+                <!-- Control 3: Botón de Acción para Precipitación (Lluvia o Nieve) -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="btnRain" class="bg-gradient-to-b from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 active:scale-95 text-white font-kids font-bold py-3 px-3 rounded-2xl border-b-4 border-blue-800 shadow-md transition flex flex-col items-center justify-center gap-1">
+                        <span class="text-2xl">🌧️</span>
+                        <span class="text-sm sm:text-base">¡Hacer Llover!</span>
+                    </button>
+                    <button id="btnResetWorld" class="bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-kids font-bold py-3 px-3 rounded-2xl border-b-4 border-slate-300 shadow-sm transition flex flex-col items-center justify-center gap-1">
+                        <span class="text-2xl">🔄</span>
+                        <span class="text-sm sm:text-base">Reiniciar Clima</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Panel de Retroalimentación Dinámica y Ejemplos Cotidianos -->
+            <div id="feedbackCard" class="flex-1 bg-gradient-to-br from-white to-sky-50 rounded-3xl p-4 sm:p-5 shadow-md border-4 border-sky-300 flex flex-col justify-between transition-all">
+                <div>
+                    <div class="flex items-center gap-2.5 mb-2">
+                        <span id="feedbackEmoji" class="text-3xl bg-sky-100 p-2 rounded-2xl">🌊</span>
+                        <div>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-sky-600">¿Qué está pasando ahora?</span>
+                            <h3 id="feedbackTitle" class="font-kids font-bold text-lg sm:text-xl text-slate-800 leading-tight">El Ciclo del Agua en Equilibrio</h3>
+                        </div>
+                    </div>
+                    <p id="feedbackText" class="text-slate-700 text-sm sm:text-base leading-relaxed font-semibold mt-2">
+                        El agua de la Tierra siempre está en movimiento. El Sol calienta el océano, el vapor sube para formar nubes y luego cae como lluvia o nieve para llenar los ríos.
+                    </p>
+                </div>
+
+                <!-- Caja de Ejemplo de la Vida Cotidiana -->
+                <div class="mt-4 bg-amber-100/80 border-2 border-amber-300 rounded-2xl p-3 flex items-start gap-2.5">
+                    <span class="text-2xl">🏠</span>
+                    <div>
+                        <h4 class="font-kids font-bold text-xs sm:text-sm text-amber-900">Ejemplo en tu casa:</h4>
+                        <p id="feedbackExample" class="text-xs sm:text-sm text-amber-950 font-semibold mt-0.5">
+                            Es como un viaje sin fin: ¡la misma agua que bebieron los dinosaurios es la que hoy cae cuando llueve!
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Modal de Ayuda / Instrucciones para niños -->
+    <div id="helpModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-4 border-sky-400 animate-bounce-once">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-kids font-bold text-2xl text-sky-700 flex items-center gap-2">
+                    <span>🧭</span> ¿Cómo funciona el simulador?
+                </h2>
+                <button id="closeHelpModal" class="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold w-9 h-9 rounded-full">✕</button>
+            </div>
+            <ul class="space-y-3 text-slate-700 text-sm sm:text-base font-semibold">
+                <li class="flex items-start gap-3 bg-amber-50 p-3 rounded-2xl">
+                    <span class="text-2xl">☀️</span>
+                    <span><strong>Mueve el Sol:</strong> Si subes el calor, el agua del mar se convierte en vapor invisible que sube al cielo y la nieve se derrite.</span>
+                </li>
+                <li class="flex items-start gap-3 bg-sky-50 p-3 rounded-2xl">
+                    <span class="text-2xl">🌬️</span>
+                    <span><strong>Usa el Viento Frío:</strong> Al enfriar el vapor arriba en el cielo, se forman nubes grandes y gorditas.</span>
+                </li>
+                <li class="flex items-start gap-3 bg-indigo-50 p-3 rounded-2xl">
+                    <span class="text-2xl">🌧️</span>
+                    <span><strong>¡Haz Llover o Nevar!:</strong> Presiona el botón de lluvia. Si hace mucho frío arriba, ¡caerán copos de nieve en la montaña!</span>
+                </li>
+                <li class="flex items-start gap-3 bg-emerald-50 p-3 rounded-2xl">
+                    <span class="text-2xl">🏆</span>
+                    <span><strong>Juega el Mini-Reto:</strong> Ayuda a nuestra amiga <strong>Gotín</strong> a dar toda la vuelta al ciclo paso a paso.</span>
+                </li>
+            </ul>
+            <button id="startExploringBtn" class="mt-5 w-full bg-sky-500 hover:bg-sky-600 text-white font-kids font-bold text-lg py-3 rounded-2xl border-b-4 border-sky-700 shadow-md transition">
+                ¡Listo, a explorar! 🚀
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal de Felicitación al completar el Mini-Reto -->
+    <div id="winModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 text-center shadow-2xl border-4 border-amber-400">
+            <div class="text-6xl mb-3 animate-bounce">🎉💧🏆</div>
+            <h2 class="font-kids font-bold text-2xl sm:text-3xl text-amber-600 mb-2">¡Lo lograste, Súper Explorador!</h2>
+            <p class="text-slate-700 font-semibold text-base mb-4">
+                Ayudaste a <strong>Gotín</strong> a evaporarse, formar una nube, caer como lluvia/nieve y regresar felizmente al océano por el río. ¡Ya eres un experto en el ciclo del agua!
+            </p>
+            <button id="closeWinModal" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-kids font-bold text-lg py-3 rounded-2xl border-b-4 border-emerald-700 shadow-md transition">
+                ¡Seguir jugando libremente! 🌟
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // CONFIGURACIÓN Y ESTADO DEL SIMULADOR
+        // ==========================================
+        const canvas = document.getElementById('waterCycleCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Estado climático y educativo
+        const state = {
+            sunIntensity: 50,      // 0 a 100
+            windCooling: 40,       // 0 a 100
+            cloudDensity: 45,      // 0 a 100 (calculado dinámicamente)
+            snowLevel: 75,         // 0 a 100 (nieve en las montañas)
+            riverFlow: 50,         // 0 a 100 (caudal del río)
+            isRaining: false,
+            rainTimer: 0,
+            activeStage: null,     // 'evaporacion', 'transpiracion', 'condensacion', 'precipitacion', 'escorrentia'
+            challengeMode: false,
+            challengeStep: 0,      // 0: Evaporar, 1: Condensar, 2: Precipitar, 3: Escorrentía
+            time: 0
+        };
+
+        // Datos educativos para cada etapa
+        const stageInfo = {
+            evaporacion: {
+                emoji: '☀️',
+                title: '1. Evaporación',
+                text: 'El Sol calienta el agua de los océanos, ríos y lagos. El agua líquida se transforma en vapor invisible y sube ligero hacia el cielo.',
+                example: 'Como cuando pones a hervir agua en una olla con mamá o papá y ves salir humito hacia arriba, o cuando se seca un charco bajo el sol.',
+                borderColor: 'border-amber-400'
+            },
+            transpiracion: {
+                emoji: '🌲',
+                title: '2. Transpiración de las Plantas',
+                text: '¡Los árboles y plantas también sudan! Absorben agua por sus raíces y sueltan gotitas de vapor a través de sus hojas hacia el aire.',
+                example: 'Como cuando tú corres mucho en el parque y sudas gotitas para refrescarte.',
+                borderColor: 'border-emerald-400'
+            },
+            condensacion: {
+                emoji: '☁️',
+                title: '3. Condensación',
+                text: 'Arriba en el cielo hace mucho frío. El vapor de agua se enfría y se junta en millones de gotitas diminutas que forman las nubes.',
+                example: 'Como las gotitas de agua que aparecen por fuera de un vaso con jugo muy frío en un día caluroso.',
+                borderColor: 'border-sky-400'
+            },
+            precipitacion: {
+                emoji: '🌧️',
+                title: '4. Precipitación (Lluvia o Nieve)',
+                text: 'Cuando las nubes se llenan de muchas gotitas y se vuelven pesadas, el agua cae a la Tierra. Si hace calor cae lluvia; si hace mucho frío, ¡cae nieve o granizo!',
+                example: 'Como una esponja de baño cuando absorbe demasiada agua y empieza a gotear.',
+                borderColor: 'border-indigo-400'
+            },
+            escorrentia: {
+                emoji: '🏞️',
+                title: '5. Escorrentía e Infiltración',
+                text: 'El agua que cae resbala por las montañas formando ríos (escorrentía) y otra parte se filtra debajo de la tierra (infiltración) hasta volver al océano.',
+                example: 'Como cuando echas agua en una resbaladilla y baja rápido hasta llegar al suelo, o cuando riegas una maceta y la tierra absorbe el agua.',
+                borderColor: 'border-teal-400'
+            }
+        };
+
+        // Pasos del Mini-Reto interactivo
+        const challengeSteps = [
+            {
+                icon: '☀️',
+                title: 'Paso 1: ¡Calienta el océano!',
+                desc: 'Sube el control "Calor del Sol" a más de 75% para evaporar el agua del mar.',
+                check: () => state.sunIntensity >= 75
+            },
+            {
+                icon: '🌬️',
+                title: 'Paso 2: ¡Enfría las alturas!',
+                desc: 'Sube el "Viento Frío arriba" a más de 70% para condensar el vapor en nubes.',
+                check: () => state.windCooling >= 70 && state.cloudDensity >= 65
+            },
+            {
+                icon: '🌧️',
+                title: 'Paso 3: ¡Haz que llueva!',
+                desc: 'Presiona el botón "¡Hacer Llover!" para que Gotín baje de las nubes hacia las montañas.',
+                check: () => state.isRaining
+            },
+            {
+                icon: '🏞️',
+                title: 'Paso 4: ¡Regreso al océano!',
+                desc: 'Observa cómo el río lleva el agua de vuelta al mar. Toca el río o el botón "5. Escorrentía" para terminar.',
+                check: () => state.activeStage === 'escorrentia' || state.riverFlow > 72
+            }
+        ];
+
+        // ==========================================
+        // SISTEMAS DE PARTÍCULAS ANIMADAS
+        // ==========================================
+        const vaporParticles = [];
+        const plantVaporParticles = [];
+        const rainParticles = [];
+        const riverParticles = [];
+        const undergroundParticles = [];
+        const clouds = [
+            { xRatio: 0.35, yRatio: 0.16, scale: 1.0, speed: 0.00015 },
+            { xRatio: 0.58, yRatio: 0.13, scale: 1.2, speed: 0.00012 },
+            { xRatio: 0.78, yRatio: 0.18, scale: 0.9, speed: 0.00018 }
+        ];
+
+        // Personaje mascota: Gotín (visible en el canvas siguiendo el ciclo)
+        const gotin = {
+            x: 0.2,
+            y: 0.72,
+            phase: 'ocean' // 'ocean', 'rising', 'cloud', 'falling', 'river'
+        };
+
+        function initParticles() {
+            // Vapor del océano
+            for (let i = 0; i < 28; i++) {
+                vaporParticles.push({
+                    x: 0.05 + Math.random() * 0.35,
+                    y: 0.65 + Math.random() * 0.1,
+                    speedY: 0.001 + Math.random() * 0.0015,
+                    wobble: Math.random() * Math.PI * 2
+                });
+            }
+            // Transpiración de árboles
+            for (let i = 0; i < 14; i++) {
+                plantVaporParticles.push({
+                    x: 0.48 + Math.random() * 0.22,
+                    y: 0.52 + Math.random() * 0.08,
+                    speedY: 0.0008 + Math.random() * 0.001,
+                    wobble: Math.random() * Math.PI * 2
+                });
+            }
+            // Gotas de lluvia / copos de nieve
+            for (let i = 0; i < 85; i++) {
+                rainParticles.push({
+                    x: 0.28 + Math.random() * 0.65,
+                    y: 0.15 + Math.random() * 0.45,
+                    speedY: 0.007 + Math.random() * 0.005,
+                    size: 3 + Math.random() * 3
+                });
+            }
+            // Flujo del río
+            for (let i = 0; i < 22; i++) {
+                riverParticles.push({
+                    t: Math.random() // progreso de 0 (montaña) a 1 (océano)
+                });
+            }
+            // Filtración subterránea
+            for (let i = 0; i < 18; i++) {
+                undergroundParticles.push({
+                    x: 0.42 + Math.random() * 0.45,
+                    y: 0.68 + Math.random() * 0.18,
+                    speedX: 0.0006 + Math.random() * 0.0005
+                });
+            }
+        }
+
+        // ==========================================
+        // REDIMENSIONAMIENTO RESPONSIVO DEL CANVAS
+        // ==========================================
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // ==========================================
+        // ACTUALIZACIÓN DE LA LÓGICA FÍSICA Y CLIMA
+        // ==========================================
+        function updateSimulation() {
+            state.time += 0.03;
+
+            // Calcular densidad de nubes según evaporación (sol) y enfriamiento (viento)
+            const targetCloud = Math.min(100, Math.max(15, (state.sunIntensity * 0.55) + (state.windCooling * 0.55) - 10));
+            state.cloudDensity += (targetCloud - state.cloudDensity) * 0.05;
+
+            // Nieve en montañas: se derrite con mucho sol, crece con frío y precipitación
+            if (state.sunIntensity > 65) {
+                state.snowLevel = Math.max(15, state.snowLevel - 0.08);
+            } else if (state.sunIntensity < 35 && state.isRaining) {
+                state.snowLevel = Math.min(100, state.snowLevel + 0.25);
+            } else {
+                state.snowLevel += (65 - state.snowLevel) * 0.01;
+            }
+
+            // Caudal del río aumenta cuando llueve o se derrite nieve
+            let targetRiver = 35 + (state.isRaining ? 45 : 0) + (state.sunIntensity > 65 ? 20 : 0);
+            state.riverFlow += (targetRiver - state.riverFlow) * 0.04;
+
+            // Temporizador de lluvia automática o manual
+            if (state.isRaining) {
+                state.rainTimer--;
+                if (state.rainTimer <= 0) {
+                    state.isRaining = false;
+                    updateFeedbackFromClimate();
+                }
+            } else if (state.cloudDensity > 82 && state.windCooling > 65) {
+                // Si las nubes están súper cargadas y frías, ¡llueve solo!
+                triggerRain(260);
+            }
+
+            // Actualizar etiquetas de temperatura y nubes
+            const tempC = Math.round(2 + (state.sunIntensity * 0.36));
+            let tempDesc = tempC <= 12 ? '¡Muy Frío!' : tempC <= 26 ? 'Templado' : '¡Caluroso!';
+            document.getElementById('tempDisplay').textContent = `${tempC}°C (${tempDesc})`;
+
+            let cloudDesc = state.cloudDensity < 35 ? 'Pocas nubes' : state.cloudDensity < 70 ? 'Nubes Blancas' : '¡Nubes Cargadas!';
+            document.getElementById('cloudDisplay').textContent = cloudDesc;
+
+            // Verificar progreso del Mini-Reto si está activo
+            if (state.challengeMode) {
+                checkChallengeProgress();
+            }
+
+            // Actualizar posición de Gotín (la gotita guía)
+            updateGotinPosition();
+        }
+
+        function updateGotinPosition() {
+            if (state.activeStage === 'evaporacion' || (!state.activeStage && state.sunIntensity > 65 && !state.isRaining)) {
+                gotin.x = 0.22 + Math.sin(state.time * 2) * 0.02;
+                gotin.y = 0.65 - ((state.time * 0.08) % 0.42);
+            } else if (state.activeStage === 'transpiracion') {
+                gotin.x = 0.56 + Math.sin(state.time * 2) * 0.015;
+                gotin.y = 0.55 - ((state.time * 0.07) % 0.32);
+            } else if (state.activeStage === 'condensacion' || (!state.activeStage && state.windCooling > 65 && !state.isRaining)) {
+                gotin.x = 0.48 + Math.sin(state.time) * 0.06;
+                gotin.y = 0.16 + Math.cos(state.time * 1.5) * 0.015;
+            } else if (state.activeStage === 'precipitacion' || state.isRaining) {
+                gotin.x = 0.72 + Math.sin(state.time) * 0.03;
+                gotin.y = 0.22 + ((state.time * 0.14) % 0.38);
+            } else if (state.activeStage === 'escorrentia') {
+                const prog = (state.time * 0.12) % 1;
+                gotin.x = 0.75 - prog * 0.42;
+                gotin.y = 0.56 + prog * 0.14;
+            } else {
+                // Flotando feliz en el océano
+                gotin.x = 0.18 + Math.sin(state.time) * 0.03;
+                gotin.y = 0.72 + Math.sin(state.time * 2) * 0.01;
+            }
+        }
+
+        // ==========================================
+        // RENDERIZADO VISUAL EN CANVAS
+        // ==========================================
+        function drawScene() {
+            const w = canvas.width / (window.devicePixelRatio || 1);
+            const h = canvas.height / (window.devicePixelRatio || 1);
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. Cielo dinámico (cambia según calor del sol y lluvia)
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.75);
+            if (state.isRaining) {
+                skyGrad.addColorStop(0, '#64748b');
+                skyGrad.addColorStop(1, '#cbd5e1');
+            } else if (state.sunIntensity > 65) {
+                skyGrad.addColorStop(0, '#0284c7');
+                skyGrad.addColorStop(1, '#fef08a');
+            } else {
+                skyGrad.addColorStop(0, '#38bdf8');
+                skyGrad.addColorStop(1, '#e0f2fe');
+            }
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 2. El Sol Radiante (esquina superior izquierda)
+            drawSun(w, h);
+
+            // 3. Viento frío en las alturas (líneas onduladas animadas)
+            if (state.windCooling > 25) {
+                drawWind(w, h);
+            }
+
+            // 4. Montañas al fondo con nieve dinámica
+            drawMountains(w, h);
+
+            // 5. Terreno Verde, Subsuelo y Océano
+            drawLandscapeAndOcean(w, h);
+
+            // 6. Río serpenteante (Escorrentía)
+            drawRiver(w, h);
+
+            // 7. Árboles y Plantas (Transpiración)
+            drawTrees(w, h);
+
+            // 8. Partículas de Evaporación y Transpiración
+            drawEvaporation(w, h);
+
+            // 9. Nubes (Condensación)
+            drawClouds(w, h);
+
+            // 10. Lluvia o Nieve (Precipitación)
+            if (state.isRaining || state.activeStage === 'precipitacion') {
+                drawPrecipitation(w, h);
+            }
+
+            // 11. Resaltado visual si hay una etapa seleccionada
+            if (state.activeStage) {
+                drawStageHighlight(w, h, state.activeStage);
+            }
+
+            // 12. Dibujar a Gotín (nuestra gotita mascota)
+            drawGotin(w, h);
+        }
+
+        function drawSun(w, h) {
+            const sunX = w * 0.11;
+            const sunY = h * 0.16;
+            const baseRadius = Math.min(w, h) * (0.065 + (state.sunIntensity / 100) * 0.035);
+
+            // Resplandor solar
+            const glow = ctx.createRadialGradient(sunX, sunY, baseRadius * 0.5, sunX, sunY, baseRadius * 2.4);
+            glow.addColorStop(0, `rgba(253, 224, 71, ${0.4 + state.sunIntensity / 200})`);
+            glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, baseRadius * 2.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rayos giratorios
+            ctx.save();
+            ctx.translate(sunX, sunY);
+            ctx.rotate(state.time * 0.25);
+            const rayCount = 12;
+            ctx.strokeStyle = state.sunIntensity > 65 ? '#f97316' : '#facc15';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            for (let i = 0; i < rayCount; i++) {
+                const angle = (i * Math.PI * 2) / rayCount;
+                const inner = baseRadius + 6;
+                const outer = baseRadius + 14 + (state.sunIntensity / 100) * 14 + Math.sin(state.time * 4 + i) * 3;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+                ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // Cuerpo del Sol
+            ctx.fillStyle = state.sunIntensity > 70 ? '#fb923c' : '#fde047';
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, baseRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#eab308';
+            ctx.stroke();
+
+            // Carita feliz del Sol
+            ctx.fillStyle = '#713f12';
+            ctx.beginPath();
+            ctx.arc(sunX - baseRadius * 0.3, sunY - baseRadius * 0.1, 3, 0, Math.PI * 2);
+            ctx.arc(sunX + baseRadius * 0.3, sunY - baseRadius * 0.1, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(sunX, sunY + baseRadius * 0.1, baseRadius * 0.3, 0.1 * Math.PI, 0.9 * Math.PI);
+            ctx.strokeStyle = '#713f12';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+        }
+
+        function drawWind(w, h) {
+            const alpha = (state.windCooling / 100) * 0.65;
+            ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+
+            for (let i = 0; i < 4; i++) {
+                const startX = ((w * 0.25) + ((state.time * (40 + state.windCooling)) + i * 180) % (w * 0.65));
+                const y = h * (0.09 + i * 0.045);
+                ctx.beginPath();
+                ctx.moveTo(startX, y);
+                ctx.bezierCurveTo(startX + 25, y - 8, startX + 45, y + 8, startX + 70, y);
+                ctx.stroke();
+            }
+        }
+
+        function drawMountains(w, h) {
+            // Montaña trasera izquierda
+            ctx.fillStyle = '#64748b';
+            ctx.beginPath();
+            ctx.moveTo(w * 0.55, h * 0.62);
+            ctx.lineTo(w * 0.72, h * 0.28);
+            ctx.lineTo(w * 0.88, h * 0.62);
+            ctx.closePath();
+            ctx.fill();
+
+            // Montaña principal derecha
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.moveTo(w * 0.70, h * 0.64);
+            ctx.lineTo(w * 0.88, h * 0.24);
+            ctx.lineTo(w * 1.05, h * 0.64);
+            ctx.closePath();
+            ctx.fill();
+
+            // Picos nevados (tamaño dinámico según snowLevel)
+            const snowFactor = 0.25 + (state.snowLevel / 100) * 0.35;
+            ctx.fillStyle = '#ffffff';
+
+            // Nieve montaña 1
+            ctx.beginPath();
+            ctx.moveTo(w * 0.72, h * 0.28);
+            ctx.lineTo(w * 0.72 - (w * 0.17 * snowFactor), h * (0.28 + 0.34 * snowFactor));
+            ctx.lineTo(w * 0.72, h * (0.28 + 0.28 * snowFactor));
+            ctx.lineTo(w * 0.72 + (w * 0.16 * snowFactor), h * (0.28 + 0.34 * snowFactor));
+            ctx.closePath();
+            ctx.fill();
+
+            // Nieve montaña 2
+            ctx.beginPath();
+            ctx.moveTo(w * 0.88, h * 0.24);
+            ctx.lineTo(w * 0.88 - (w * 0.18 * snowFactor), h * (0.24 + 0.40 * snowFactor));
+            ctx.lineTo(w * 0.88, h * (0.24 + 0.33 * snowFactor));
+            ctx.lineTo(w * 0.88 + (w * 0.17 * snowFactor), h * (0.24 + 0.40 * snowFactor));
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawLandscapeAndOcean(w, h) {
+            // Subsuelo (capa de tierra profunda)
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(0, h * 0.72, w, h * 0.28);
+
+            // Capa de tierra media (arena/arcilla)
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(0, h * 0.66, w, h * 0.08);
+
+            // Agua subterránea (acuífero e infiltración)
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.moveTo(w * 0.32, h * 0.82);
+            ctx.quadraticCurveTo(w * 0.65, h * 0.78, w, h * 0.81);
+            ctx.lineTo(w, h * 0.90);
+            ctx.lineTo(w * 0.32, h * 0.90);
+            ctx.closePath();
+            ctx.fill();
+
+            // Partículas de agua subterránea moviéndose hacia el mar
+            ctx.fillStyle = '#7dd3fc';
+            undergroundParticles.forEach(p => {
+                p.x -= p.speedX * (0.5 + state.riverFlow / 100);
+                if (p.x < 0.34) p.x = 0.92;
+                ctx.beginPath();
+                ctx.arc(p.x * w, p.y * h, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Pradera / Tierra verde superficial
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath();
+            ctx.moveTo(w * 0.32, h * 0.68);
+            ctx.quadraticCurveTo(w * 0.55, h * 0.56, w, h * 0.58);
+            ctx.lineTo(w, h * 0.68);
+            ctx.closePath();
+            ctx.fill();
+
+            // Océano (lado izquierdo)
+            const oceanGrad = ctx.createLinearGradient(0, h * 0.65, 0, h);
+            oceanGrad.addColorStop(0, '#0ea5e9');
+            oceanGrad.addColorStop(1, '#0369a1');
+            ctx.fillStyle = oceanGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, h * 0.66);
+            // Olas suaves en la superficie del mar
+            for (let x = 0; x <= w * 0.38; x += 20) {
+                const waveY = h * 0.66 + Math.sin(x * 0.05 + state.time * 2.5) * 3;
+                ctx.lineTo(x, waveY);
+            }
+            ctx.lineTo(w * 0.36, h);
+            ctx.lineTo(0, h);
+            ctx.closePath();
+            ctx.fill();
+
+            // Etiquetas educativas discretas sobre el paisaje
+            ctx.font = 'bold 13px Nunito, sans-serif';
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.fillText('🌊 OCÉANO', w * 0.08, h * 0.85);
+            ctx.fillText('💧 AGUA SUBTERRÁNEA', w * 0.55, h * 0.86);
+        }
+
+        function drawRiver(w, h) {
+            const riverWidth = 8 + (state.riverFlow / 100) * 14;
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = riverWidth;
+            ctx.lineCap = 'round';
+
+            ctx.beginPath();
+            ctx.moveTo(w * 0.82, h * 0.48);
+            ctx.bezierCurveTo(w * 0.72, h * 0.56, w * 0.55, h * 0.60, w * 0.35, h * 0.67);
+            ctx.stroke();
+
+            // Gotitas brillantes fluyendo por el río
+            ctx.fillStyle = '#e0f2fe';
+            riverParticles.forEach(p => {
+                p.t += 0.004 * (0.4 + state.riverFlow / 60);
+                if (p.t > 1) p.t = 0;
+                // Interpolación aproximada sobre la curva del río
+                const t = p.t;
+                const rx = (1 - t) * (w * 0.82) + t * (w * 0.35);
+                const ry = (1 - t) * (h * 0.48) + t * (h * 0.67) + Math.sin(t * Math.PI) * 14;
+                ctx.beginPath();
+                ctx.arc(rx, ry, 2.8, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function drawTrees(w, h) {
+            const treePositions = [
+                { x: w * 0.48, y: h * 0.61, s: 1.0 },
+                { x: w * 0.56, y: h * 0.59, s: 1.2 },
+                { x: w * 0.64, y: h * 0.60, s: 0.9 }
+            ];
+
+            treePositions.forEach(tree => {
+                // Tronco
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(tree.x - 5 * tree.s, tree.y - 22 * tree.s, 10 * tree.s, 24 * tree.s);
+
+                // Copa del árbol (frondosa)
+                ctx.fillStyle = '#15803d';
+                ctx.beginPath();
+                ctx.arc(tree.x, tree.y - 32 * tree.s, 18 * tree.s, 0, Math.PI * 2);
+                ctx.arc(tree.x - 12 * tree.s, tree.y - 24 * tree.s, 14 * tree.s, 0, Math.PI * 2);
+                ctx.arc(tree.x + 12 * tree.s, tree.y - 24 * tree.s, 14 * tree.s, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function drawEvaporation(w, h) {
+            // Vapor subiendo del océano (depende del calor del Sol)
+            const evapRate = state.sunIntensity / 100;
+            if (evapRate > 0.1) {
+                ctx.strokeStyle = `rgba(255, 255, 255, ${0.25 + evapRate * 0.55})`;
+                ctx.lineWidth = 2.5;
+                vaporParticles.forEach((p, idx) => {
+                    if (idx > vaporParticles.length * evapRate) return;
+                    p.y -= p.speedY * (0.4 + evapRate * 1.5);
+                    if (p.y < 0.24) {
+                        p.y = 0.65;
+                        p.x = 0.05 + Math.random() * 0.30;
+                    }
+                    const px = p.x * w + Math.sin(state.time * 3 + p.wobble) * 6;
+                    const py = p.y * h;
+
+                    // Dibujar pequeña onda de vapor ascendente
+                    ctx.beginPath();
+                    ctx.moveTo(px, py + 8);
+                    ctx.quadraticCurveTo(px - 4, py + 4, px, py);
+                    ctx.quadraticCurveTo(px + 4, py - 4, px, py - 8);
+                    ctx.stroke();
+                });
+            }
+
+            // Transpiración de los árboles
+            if (evapRate > 0.2 || state.activeStage === 'transpiracion') {
+                ctx.fillStyle = 'rgba(186, 230, 253, 0.8)';
+                plantVaporParticles.forEach(p => {
+                    p.y -= p.speedY * (0.5 + evapRate);
+                    if (p.y < 0.26) p.y = 0.54;
+                    const px = p.x * w + Math.sin(state.time * 2 + p.wobble) * 5;
+                    const py = p.y * h;
+                    ctx.beginPath();
+                    ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+        }
+
+        function drawClouds(w, h) {
+            const densityFactor = 0.5 + (state.cloudDensity / 100) * 0.7;
+            // Color de nube: blanco brillante si son ligeras, gris azulado si están muy cargadas
+            const isHeavy = state.cloudDensity > 72 || state.isRaining;
+            ctx.fillStyle = isHeavy ? '#cbd5e1' : '#ffffff';
+
+            clouds.forEach((c, i) => {
+                c.xRatio += c.speed * (0.5 + state.windCooling / 50);
+                if (c.xRatio > 0.92) c.xRatio = 0.25;
+
+                const cx = c.xRatio * w;
+                const cy = c.yRatio * h;
+                const r = Math.min(w, h) * 0.055 * c.scale * densityFactor;
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.arc(cx - r * 0.85, cy + r * 0.15, r * 0.75, 0, Math.PI * 2);
+                ctx.arc(cx + r * 0.85, cy + r * 0.15, r * 0.75, 0, Math.PI * 2);
+                ctx.arc(cx - r * 0.4, cy - r * 0.35, r * 0.7, 0, Math.PI * 2);
+                ctx.arc(cx + r * 0.4, cy - r * 0.35, r * 0.7, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function drawPrecipitation(w, h) {
+            // Si el sol es muy bajo (frío), cae nieve; si no, cae lluvia
+            const isSnow = state.sunIntensity < 30;
+
+            rainParticles.forEach(p => {
+                p.y += p.speedY * (isSnow ? 0.45 : 1.1);
+                if (p.y > 0.62) {
+                    p.y = 0.18;
+                    p.x = 0.32 + Math.random() * 0.58;
+                }
+                const px = p.x * w + (isSnow ? Math.sin(state.time * 3 + p.y * 20) * 5 : 0);
+                const py = p.y * h;
+
+                if (isSnow) {
+                    // Copo de nieve
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // Gota de lluvia
+                    ctx.strokeStyle = '#2563eb';
+                    ctx.lineWidth = 2.5;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(px, py);
+                    ctx.lineTo(px - 2, py + 10);
+                    ctx.stroke();
+                }
+            });
+        }
+
+        function drawStageHighlight(w, h, stage) {
+            ctx.save();
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([8, 6]);
+
+            let hx = 0.2, hy = 0.5, hw = 0.25, hh = 0.25, label = '';
+            if (stage === 'evaporacion') {
+                hx = 0.05; hy = 0.30; hw = 0.30; hh = 0.38; label = '⬆️ EVAPORACIÓN';
+            } else if (stage === 'transpiracion') {
+                hx = 0.44; hy = 0.32; hw = 0.24; hh = 0.32; label = '🌿 TRANSPIRACIÓN';
+            } else if (stage === 'condensacion') {
+                hx = 0.30; hy = 0.06; hw = 0.55; hh = 0.18; label = '☁️ CONDENSACIÓN';
+            } else if (stage === 'precipitacion') {
+                hx = 0.35; hy = 0.22; hw = 0.50; hh = 0.36; label = '🌧️ PRECIPITACIÓN';
+            } else if (stage === 'escorrentia') {
+                hx = 0.34; hy = 0.46; hw = 0.52; hh = 0.42; label = '🏞️ ESCORRENTÍA E INFILTRACIÓN';
+            }
+
+            ctx.strokeRect(hx * w, hy * h, hw * w, hh * h);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.95)';
+            ctx.fillRect(hx * w, hy * h - 24, ctx.measureText(label).width + 20, 24);
+            ctx.fillStyle = '#422006';
+            ctx.font = 'bold 13px Fredoka, sans-serif';
+            ctx.fillText(label, hx * w + 10, hy * h - 7);
+            ctx.restore();
+        }
+
+        function drawGotin(w, h) {
+            const gx = gotin.x * w;
+            const gy = gotin.y * h;
+
+            ctx.save();
+            ctx.translate(gx, gy);
+
+            // Forma de gotita de agua
+            ctx.fillStyle = '#38bdf8';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(0, -16);
+            ctx.bezierCurveTo(14, 0, 14, 14, 0, 14);
+            ctx.bezierCurveTo(-14, 14, -14, 0, 0, -16);
+            ctx.fill();
+            ctx.stroke();
+
+            // Ojitos amigables de Gotín
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(-4, 3, 2, 0, Math.PI * 2);
+            ctx.arc(4, 3, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Sonrisa
+            ctx.beginPath();
+            ctx.arc(0, 5, 3.5, 0, Math.PI);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // BUCLE PRINCIPAL DE ANIMACIÓN
+        // ==========================================
+        function animate() {
+            updateSimulation();
+            drawScene();
+            requestAnimationFrame(animate);
+        }
+
+        // ==========================================
+        // INTERACTIVIDAD Y CONTROLES DE USUARIO
+        // ==========================================
+        const sunSlider = document.getElementById('sunSlider');
+        const windSlider = document.getElementById('windSlider');
+        const sunValueLabel = document.getElementById('sunValueLabel');
+        const windValueLabel = document.getElementById('windValueLabel');
+
+        sunSlider.addEventListener('input', (e) => {
+            state.sunIntensity = parseInt(e.target.value);
+            state.activeStage = null;
+            updateStageButtonsUI();
+
+            if (state.sunIntensity < 30) sunValueLabel.textContent = 'Frío ❄️';
+            else if (state.sunIntensity <= 70) sunValueLabel.textContent = 'Medio 🌤️';
+            else sunValueLabel.textContent = '¡Muy Fuerte! 🔥';
+
+            updateFeedbackFromClimate();
+        });
+
+        windSlider.addEventListener('input', (e) => {
+            state.windCooling = parseInt(e.target.value);
+            state.activeStage = null;
+            updateStageButtonsUI();
+
+            if (state.windCooling < 30) windValueLabel.textContent = 'Calma 🍃';
+            else if (state.windCooling <= 70) windValueLabel.textContent = 'Brisa 💨';
+            else windValueLabel.textContent = '¡Viento Helado! ❄️';
+
+            updateFeedbackFromClimate();
+        });
+
+        function triggerRain(duration = 280) {
+            state.isRaining = true;
+            state.rainTimer = duration;
+            state.activeStage = null;
+            updateStageButtonsUI();
+
+            if (state.sunIntensity < 30) {
+                setFeedback(
+                    '❄️',
+                    '¡Está Nevando en las Montañas!',
+                    'Como hace mucho frío arriba y abajo, las gotitas de las nubes se congelan y caen como suaves copos de nieve blancos.',
+                    'Como cuando abres el congelador y ves escarcha o hielo formado por el frío.',
+                    'border-sky-400'
+                );
+            } else {
+                setFeedback(
+                    '🌧️',
+                    '¡Está Lloviendo!',
+                    'Las nubes están llenas de agua y la sueltan en forma de lluvia. El agua cae sobre los árboles, llena el río y vuelve al mar.',
+                    'Como cuando abres la regadera del baño y caen muchas gotitas de agua.',
+                    'border-indigo-400'
+                );
+            }
+        }
+
+        document.getElementById('btnRain').addEventListener('click', () => triggerRain(300));
+
+        document.getElementById('btnResetWorld').addEventListener('click', () => {
+            state.sunIntensity = 50;
+            state.windCooling = 40;
+            state.isRaining = false;
+            state.activeStage = null;
+            sunSlider.value = 50;
+            windSlider.value = 40;
+            sunValueLabel.textContent = 'Medio';
+            windValueLabel.textContent = 'Suave';
+            updateStageButtonsUI();
+            setFeedback(
+                '🌊',
+                'El Ciclo del Agua en Equilibrio',
+                'Todo volvió a la normalidad. Mueve el Sol o el Viento Frío para experimentar qué sucede con el agua.',
+                '¡La misma agua da vueltas por la Tierra una y otra vez sin acabarse!',
+                'border-sky-300'
+            );
+        });
+
+        // Botones de etapas guiadas
+        document.querySelectorAll('.stage-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const stage = btn.getAttribute('data-stage');
+                selectStage(stage);
+            });
+        });
+
+        document.getElementById('btnResetStage').addEventListener('click', () => {
+            state.activeStage = null;
+            updateStageButtonsUI();
+        });
+
+        function selectStage(stage) {
+            state.activeStage = stage;
+            const info = stageInfo[stage];
+            setFeedback(info.emoji, info.title, info.text, info.example, info.borderColor);
+            updateStageButtonsUI();
+
+            // Ajustar clima suavemente para acompañar la etapa elegida
+            if (stage === 'evaporacion') {
+                state.sunIntensity = 85; sunSlider.value = 85; sunValueLabel.textContent = '¡Muy Fuerte! 🔥';
+            } else if (stage === 'condensacion') {
+                state.windCooling = 85; windSlider.value = 85; windValueLabel.textContent = '¡Viento Helado! ❄️';
+            } else if (stage === 'precipitacion') {
+                state.isRaining = true; state.rainTimer = 260;
+            }
+        }
+
+        function updateStageButtonsUI() {
+            const resetBtn = document.getElementById('btnResetStage');
+            if (state.activeStage) resetBtn.classList.remove('hidden');
+            else resetBtn.classList.add('hidden');
+
+            document.querySelectorAll('.stage-btn').forEach(btn => {
+                if (btn.getAttribute('data-stage') === state.activeStage) {
+                    btn.classList.add('ring-4', 'ring-amber-400', 'scale-105');
+                } else {
+                    btn.classList.remove('ring-4', 'ring-amber-400', 'scale-105');
+                }
+            });
+        }
+
+        function updateFeedbackFromClimate() {
+            if (state.sunIntensity > 72) {
+                setFeedback(
+                    '☀️',
+                    '¡Mucho Calor y Evaporación Rápida!',
+                    'El Sol calienta con mucha fuerza el océano. ¡Mira cómo sube el vapor hacia el cielo y cómo se derrite un poco la nieve de la montaña!',
+                    'Como cuando dejas tu traje de baño mojado al sol y en poco tiempo queda seco.',
+                    'border-amber-400'
+                );
+            } else if (state.windCooling > 72) {
+                setFeedback(
+                    '☁️',
+                    '¡Condensación en las Alturas!',
+                    'El viento frío enfría el vapor que subió al cielo y forma nubes muy grandes y gorditas listas para llover.',
+                    'Como cuando empañas un vidrio con tu aliento tibio en un día frío.',
+                    'border-sky-400'
+                );
+            } else if (state.sunIntensity < 25) {
+                setFeedback(
+                    '❄️',
+                    '¡Clima Muy Frío!',
+                    'Hace poco calor, así que casi no sube vapor del mar. Si presionas "¡Hacer Llover!", caerá nieve en lugar de lluvia.',
+                    'Como en invierno cuando usamos abrigo y bufanda porque el aire está helado.',
+                    'border-blue-300'
+                );
+            }
+        }
+
+        function setFeedback(emoji, title, text, example, borderClass) {
+            const card = document.getElementById('feedbackCard');
+            document.getElementById('feedbackEmoji').textContent = emoji;
+            document.getElementById('feedbackTitle').textContent = title;
+            document.getElementById('feedbackText').textContent = text;
+            document.getElementById('feedbackExample').textContent = example;
+
+            card.className = `flex-1 bg-gradient-to-br from-white to-sky-50 rounded-3xl p-4 sm:p-5 shadow-md border-4 ${borderClass} flex flex-col justify-between transition-all`;
+        }
+
+        // ==========================================
+        // INTERACCIÓN DIRECTA AL HACER CLIC EN EL CANVAS
+        // ==========================================
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const clickX = (e.clientX - rect.left) / rect.width;
+            const clickY = (e.clientY - rect.top) / rect.height;
+
+            // Detectar qué zona del dibujo tocó el niño
+            if (clickX < 0.22 && clickY < 0.30) {
+                // Tocó el Sol
+                state.sunIntensity = Math.min(100, state.sunIntensity + 25);
+                sunSlider.value = state.sunIntensity;
+                selectStage('evaporacion');
+            } else if (clickY < 0.24 && clickX >= 0.25) {
+                // Tocó las Nubes
+                selectStage('condensacion');
+            } else if (clickX < 0.36 && clickY >= 0.62) {
+                // Tocó el Océano
+                selectStage('evaporacion');
+            } else if (clickX >= 0.44 && clickX <= 0.68 && clickY >= 0.45 && clickY <= 0.65) {
+                // Tocó los Árboles
+                selectStage('transpiracion');
+            } else if (clickX > 0.68 && clickY >= 0.25 && clickY <= 0.65) {
+                // Tocó las Montañas / Río
+                selectStage('escorrentia');
+            }
+        });
+
+        // ==========================================
+        // MODO MINI-RETO INTERACTIVO
+        // ==========================================
+        const challengeOverlay = document.getElementById('challengeOverlay');
+
+        document.getElementById('btnChallengeMode').addEventListener('click', () => {
+            state.challengeMode = true;
+            state.challengeStep = 0;
+            state.sunIntensity = 35;
+            state.windCooling = 30;
+            state.isRaining = false;
+            sunSlider.value = 35;
+            windSlider.value = 30;
+            updateChallengeUI();
+            challengeOverlay.classList.remove('hidden');
+        });
+
+        document.getElementById('btnExitChallenge').addEventListener('click', () => {
+            state.challengeMode = false;
+            challengeOverlay.classList.add('hidden');
+        });
+
+        function updateChallengeUI() {
+            const stepData = challengeSteps[state.challengeStep];
+            document.getElementById('challengeStepIcon').textContent = stepData.icon;
+            document.getElementById('challengeStepNum').textContent = state.challengeStep + 1;
+            document.getElementById('challengeTitle').textContent = stepData.title;
+            document.getElementById('challengeDesc').textContent = stepData.desc;
+            document.getElementById('challengeProgress').style.width = `${((state.challengeStep + 1) / challengeSteps.length) * 100}%`;
+        }
+
+        function checkChallengeProgress() {
+            const currentStepObj = challengeSteps[state.challengeStep];
+            if (currentStepObj && currentStepObj.check()) {
+                state.challengeStep++;
+                if (state.challengeStep >= challengeSteps.length) {
+                    // ¡Reto completado!
+                    state.challengeMode = false;
+                    challengeOverlay.classList.add('hidden');
+                    document.getElementById('winModal').classList.remove('hidden');
+                } else {
+                    updateChallengeUI();
+                }
+            }
+        }
+
+        // ==========================================
+        // MODALES Y BANNER DE INSTRUCCIONES
+        // ==========================================
+        document.getElementById('closeBanner').addEventListener('click', () => {
+            document.getElementById('instructionsBanner').classList.add('hidden');
+            resizeCanvas();
+        });
+
+        const helpModal = document.getElementById('helpModal');
+        document.getElementById('btnHelp').addEventListener('click', () => helpModal.classList.remove('hidden'));
+        document.getElementById('closeHelpModal').addEventListener('click', () => helpModal.classList.add('hidden'));
+        document.getElementById('startExploringBtn').addEventListener('click', () => helpModal.classList.add('hidden'));
+
+        document.getElementById('closeWinModal').addEventListener('click', () => {
+            document.getElementById('winModal').classList.add('hidden');
+        });
+
+        // Iniciar todo al cargar la ventana
+        window.onload = function () {
+            resizeCanvas();
+            initParticles();
+            animate();
+        };
+    </script>
+</body>
+</html>
